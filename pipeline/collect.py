@@ -94,11 +94,11 @@ def handle_collect(
         cur.execute(
             """
             UPDATE documents
-            SET resolved_url = %s, domain = %s, content_hash = %s, raw_path = %s,
+            SET resolved_url = %s, domain = %s, content_hash = %s, raw_path = %s, raw_text = %s,
                 status = 'collected', updated_at = now()
             WHERE document_id = %s;
             """,
-            (resolved_url, _domain_of(resolved_url), new_hash, str(raw_path), job.document_id),
+            (resolved_url, _domain_of(resolved_url), new_hash, str(raw_path), raw_text, job.document_id),
         )
         cur.execute(
             "INSERT INTO jobs (run_id, document_id, stage, payload) VALUES (%s, %s, 'AUTHENTICATE', %s);",

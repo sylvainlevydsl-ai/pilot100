@@ -92,6 +92,13 @@ CREATE TABLE IF NOT EXISTS documents (
     allowlist_domain_id TEXT REFERENCES allowlist_domains(domain),
     content_hash     TEXT,                  -- hash of *normalized* content, not raw bytes (LESSONS.md #4)
     raw_path         TEXT,                  -- local disk path (MinIO deferred, §3)
+    raw_text         TEXT,                  -- same content, in Postgres: COLLECT and ANALYSE run as
+                                             -- separate services/containers (no shared disk) once
+                                             -- deployed, so READ must be able to fetch the raw content
+                                             -- from the one thing both sides share — the DB — rather
+                                             -- than only from a local raw_path (found 23 Dec 2026,
+                                             -- before the first real Railway run, see LESSONS.md #3/#8
+                                             -- on never assuming context carries forward implicitly)
     publication_date DATE,
     provenance_checked BOOLEAN NOT NULL DEFAULT false,
     provenance_notes JSONB,                 -- domain reputation / date consistency / cross-citation

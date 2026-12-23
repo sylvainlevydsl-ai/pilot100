@@ -41,10 +41,16 @@ def split_into_passages(raw_text: str) -> list[str]:
 
 def handle_read(conn: psycopg.Connection, job: ClaimedJob, embeddings: OpenAIEmbeddings) -> dict:
     with conn.cursor() as cur:
-        cur.execute("SELECT raw_path FROM documents WHERE document_id = %s", (job.document_id,))
-        (raw_path,) = cur.fetchone()
+        cur.execute("SELECT raw_path, raw_text FROM documents WHERE document_id = %s", (job.document_id,))
+        (raw_path, raw_text) = cur.fetchone()
 
-    raw_text = Path(raw_path).read_text(encoding="utf-8")
+    # Prefer the DB copy: COLLECT and ANALYSE are separate services with no
+    # shared disk once deployed (e.g. two Railway services), so raw_path —
+    # a local path written by COLLECT's own container — is not reliably
+    # readable here. Fall back to disk only for the single-process/local
+    # dev path, where raw_text may not have been backfilled.
+    if raw_text is None:
+        raw_text = Path(raw_path).read_text(encoding="utf-8")
     passages = split_into_passages(raw_text)
 
     guard = CostGuard(conn, job.run_id)
