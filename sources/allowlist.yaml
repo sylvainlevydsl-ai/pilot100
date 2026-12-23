@@ -1,0 +1,22 @@
+# Documented source allow-list (Mission Order §8).
+#
+# Left EMPTY by design in this rebuild: the prior pilot's allow-list of ~19
+# domains was built for that pilot's specific research subject, which is
+# not specified in the Mission Order. Populating it here would silently
+# reintroduce an old scope decision as if it were a new one — exactly what
+# "Principe directeur de consolidation" and "La rigueur ne se décrète pas"
+# warn against. Fill this in once the real Pilot 100 subject and its
+# candidate sources are named, with each entry reviewed individually
+# (domain reputation, robots.txt, terms of service — §8).
+#
+# Format (one entry per trusted domain):
+#
+# - domain: example.org
+#   reason: "Why this domain is trusted (e.g. peer-reviewed journal, primary
+#            regulator, publisher with an editorial track record)."
+#   added_at: "2026-12-23"
+#   robots_txt_checked: true   # must be true before the domain is used
+#   notes: "Any caveat — a subdomain that behaves differently, a section
+#           excluded, a rate limit observed."
+
+domains: []
