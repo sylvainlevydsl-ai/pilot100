@@ -122,25 +122,46 @@ def fail_job(conn: psycopg.Connection, job: ClaimedJob, error: str, max_attempts
     conn.commit()
 
 
+def process_one(conn: psycopg.Connection, stages: tuple[str, ...], handlers: dict[str, StageHandler]) -> bool:
+    """Claim and process exactly one job, if one is available. Returns
+    False when the queue (for these stages) is currently empty — the
+    signal both run_worker's poll loop and a bounded test/validation
+    script use to know when to stop. Shared by both so a test run and a
+    live run execute literally the same code path, not a parallel copy."""
+    job = claim_next_job(conn, stages)
+    if job is None:
+        return False
+    handler = handlers.get(job.stage)
+    if handler is None:
+        fail_job(conn, job, f"no handler registered for stage {job.stage}")
+        return True
+    started = time.monotonic()
+    try:
+        result = handler(conn, job)
+        duration_ms = int((time.monotonic() - started) * 1000)
+        complete_job(conn, job, result, cost_usd=result.pop("_cost_usd", 0.0), duration_ms=duration_ms)
+    except Exception as exc:  # noqa: BLE001 — a failed stage is reported, never papered over
+        logger.exception("job %s (stage=%s) failed", job.job_id, job.stage)
+        fail_job(conn, job, str(exc))
+    return True
+
+
+def drain_queue(conn: psycopg.Connection, stages: tuple[str, ...], handlers: dict[str, StageHandler], max_jobs: int = 10_000) -> int:
+    """Process every currently-queued job for these stages, then return —
+    no polling, no infinite loop. Used by validation scripts and tests
+    against a finite, known job set; a live deployment uses run_worker
+    instead, which keeps polling for new work."""
+    processed = 0
+    while processed < max_jobs and process_one(conn, stages, handlers):
+        processed += 1
+    return processed
+
+
 def run_worker(conn: psycopg.Connection, stages: tuple[str, ...], handlers: dict[str, StageHandler], poll_seconds: float = 2.0) -> None:
     """Blocking loop. Run several of these (processes) for concurrency —
     SKIP LOCKED makes that safe. Ctrl-C / SIGKILL at any point is the
     forced-interruption test this loop is designed to survive."""
     logger.info("worker starting for stages=%s", stages)
     while True:
-        job = claim_next_job(conn, stages)
-        if job is None:
+        if not process_one(conn, stages, handlers):
             time.sleep(poll_seconds)
-            continue
-        handler = handlers.get(job.stage)
-        if handler is None:
-            fail_job(conn, job, f"no handler registered for stage {job.stage}")
-            continue
-        started = time.monotonic()
-        try:
-            result = handler(conn, job)
-            duration_ms = int((time.monotonic() - started) * 1000)
-            complete_job(conn, job, result, cost_usd=result.pop("_cost_usd", 0.0), duration_ms=duration_ms)
-        except Exception as exc:  # noqa: BLE001 — a failed stage is reported, never papered over
-            logger.exception("job %s (stage=%s) failed", job.job_id, job.stage)
-            fail_job(conn, job, str(exc))

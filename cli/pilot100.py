@@ -118,5 +118,89 @@ def status(run_name: str):
     console.print(jt)
 
 
+@main.command("seed-dimensions")
+@click.argument("names", nargs=-1, required=True)
+def seed_dimensions(names: tuple[str, ...]):
+    """Insert research dimensions (name only; description via SQL/admin for
+    now — Phase 2 minimal scope). Idempotent."""
+    settings = load_settings()
+    with psycopg.connect(settings.pilot100_db_dsn) as conn, conn.cursor() as cur:
+        for name in names:
+            cur.execute(
+                "INSERT INTO dimensions (name, description) VALUES (%s, %s) "
+                "ON CONFLICT (name) DO NOTHING;",
+                (name, name),
+            )
+        conn.commit()
+    console.print(f"[green]{len(names)} dimension(s) seeded (duplicates ignored).[/green]")
+
+
+@main.command("submit")
+@click.argument("run_name")
+@click.option("--query", "queries", multiple=True, required=True, help="One or more search queries (repeat --query).")
+@click.option("--dimension", "dimension_names", multiple=True, required=True, help="Dimension name, already seeded.")
+def submit(run_name: str, queries: tuple[str, ...], dimension_names: tuple[str, ...]):
+    """Create the first DISCOVER job for an existing run — starts the
+    pipeline end to end."""
+    settings = load_settings()
+    with psycopg.connect(settings.pilot100_db_dsn) as conn, conn.cursor() as cur:
+        cur.execute("SELECT run_id FROM runs WHERE run_name = %s", (run_name,))
+        row = cur.fetchone()
+        if row is None:
+            console.print(f"[red]No such run: {run_name}. Run init-run first.[/red]")
+            return
+        (run_id,) = row
+
+        dim_ids = []
+        for name in dimension_names:
+            cur.execute("SELECT dimension_id FROM dimensions WHERE name = %s", (name,))
+            d = cur.fetchone()
+            if d is None:
+                console.print(f"[red]Unknown dimension: {name} — seed it first with seed-dimensions.[/red]")
+                return
+            dim_ids.append(d[0])
+
+        cur.execute(
+            "INSERT INTO jobs (run_id, stage, payload) VALUES (%s, 'DISCOVER', %s);",
+            (run_id, psycopg.types.json.Json({"queries": list(queries), "dimension_ids": dim_ids})),
+        )
+        cur.execute("UPDATE runs SET status = 'running', updated_at = now() WHERE run_id = %s;", (run_id,))
+    conn.commit()
+    console.print(f"[green]DISCOVER job queued for {run_name}.[/green] Start the two services to process it:")
+    console.print("  python -m worker.runner collect   (DISCOVER/COLLECT/AUTHENTICATE/DEDUPLICATE)")
+    console.print("  python -m worker.runner analyse    (READ/ANALYSE)")
+
+
+@main.command("claims")
+@click.argument("run_name")
+def claims(run_name: str):
+    """List claims produced so far, with their traceable passage — this is
+    what a human samples by hand for acceptance criterion 4."""
+    settings = load_settings()
+    with psycopg.connect(settings.pilot100_db_dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT c.claim_text, d.name, doc.resolved_url, p.text, c.verified
+            FROM claims c
+            JOIN runs r ON r.run_id = c.run_id
+            JOIN dimensions d ON d.dimension_id = c.dimension_id
+            JOIN documents doc ON doc.document_id = c.document_id
+            JOIN passages p ON p.passage_id = c.passage_id
+            WHERE r.run_name = %s
+            ORDER BY c.created_at;
+            """,
+            (run_name,),
+        )
+        rows = cur.fetchall()
+    table = Table(title=f"Claims — {run_name}")
+    table.add_column("dimension")
+    table.add_column("claim")
+    table.add_column("source")
+    table.add_column("verified")
+    for claim_text, dim_name, url, passage_text, verified in rows:
+        table.add_row(dim_name, claim_text[:80], url, "yes" if verified else "no")
+    console.print(table)
+
+
 if __name__ == "__main__":
     main()

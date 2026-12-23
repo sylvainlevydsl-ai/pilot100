@@ -16,10 +16,16 @@ _PRICING = {
 class AnthropicProvider(Provider):
     name = "anthropic"
 
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, http_client=None):
         import anthropic  # local import: don't require the SDK unless this provider is used
 
-        self._client = anthropic.Anthropic(api_key=api_key)
+        # http_client is accepted purely so tests/validation can inject a
+        # mocked transport (see scripts/validate_phase2_local.py) — never
+        # set in a real run, where the SDK manages its own client.
+        kwargs = {"api_key": api_key}
+        if http_client is not None:
+            kwargs["http_client"] = http_client
+        self._client = anthropic.Anthropic(**kwargs)
 
     def estimate_cost(self, params: CallParams, prompt_tokens_estimate: int) -> Decimal:
         price = _PRICING.get(params.model, {"in": Decimal("3.00"), "out": Decimal("15.00")})

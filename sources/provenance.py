@@ -8,8 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-import tldextract
 import yaml
+
+from .domains import registered_domain
 
 
 @dataclass
@@ -31,11 +32,6 @@ def load_allowlist(path: str = "sources/allowlist.yaml") -> dict[str, dict]:
     with open(path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {"domains": []}
     return {entry["domain"]: entry for entry in data.get("domains", [])}
-
-
-def registered_domain(url: str) -> str:
-    ext = tldextract.extract(url)
-    return f"{ext.domain}.{ext.suffix}"
 
 
 def check_domain(resolved_url: str, allowlist: dict[str, dict]) -> tuple[bool, list[str]]:
