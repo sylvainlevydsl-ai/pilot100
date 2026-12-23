@@ -1,13 +1,23 @@
 # Documented source allow-list (Mission Order §8).
 #
-# Left EMPTY by design in this rebuild: the prior pilot's allow-list of ~19
-# domains was built for that pilot's specific research subject, which is
-# not specified in the Mission Order. Populating it here would silently
-# reintroduce an old scope decision as if it were a new one — exactly what
-# "Principe directeur de consolidation" and "La rigueur ne se décrète pas"
-# warn against. Fill this in once the real Pilot 100 subject and its
-# candidate sources are named, with each entry reviewed individually
-# (domain reputation, robots.txt, terms of service — §8).
+# Populated 23 Dec 2026 for the Pilot 100 subject chosen by Sylvain Lévy:
+# the US-China geopolitical rivalry ("face-à-face Chine–États-Unis").
+# Each domain below was checked individually against its own robots.txt
+# before being marked robots_txt_checked: true (per the rule enforced in
+# sources/provenance.py — an unchecked domain is rejected even if listed).
+# None of these allow blanket crawling of article/analysis pages blocked;
+# the Disallow rules found were limited to admin, search, account, and
+# similar infrastructure paths, not to published content.
+#
+# Several other reputable outlets (Reuters, BBC, AP News, Bloomberg, SCMP,
+# Nikkei Asia, ChinaFile, Caixin) were tried and NOT added here: their
+# robots.txt could not be retrieved and verified in this session (blocked
+# or errored on fetch), so per the same rule they are left out rather than
+# assumed safe. The Diplomat was checked and deliberately excluded: its
+# robots.txt explicitly disallows the "anthropic-ai" user-agent with
+# Disallow: /, a direct statement against AI crawling that is respected
+# here even though the general User-agent: * group does not block article
+# pages. Review and add more domains as the pilot run surfaces gaps.
 #
 # Format (one entry per trusted domain):
 #
@@ -19,4 +29,69 @@
 #   notes: "Any caveat — a subdomain that behaves differently, a section
 #           excluded, a rate limit observed."
 
-domains: []
+domains:
+  - domain: foreignaffairs.com
+    reason: "Flagship US foreign-policy journal, editorial track record, frequently cited on US-China relations."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Only non-English (zh-hans/ru/es) article sections and /print-article/ are disallowed; English articles are crawlable."
+
+  - domain: project-syndicate.org
+    reason: "Syndicated commentary from named economists and policy figures worldwide, widely cited on geopolitics and trade."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow rules limited to account/login/admin/print paths."
+
+  - domain: carnegieendowment.org
+    reason: "Carnegie Endowment for International Peace — primary think-tank source on great-power relations."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Only /admin/ disallowed; explicit Allow: / otherwise."
+
+  - domain: csis.org
+    reason: "Center for Strategic and International Studies — primary US think tank for security/strategy analysis on China."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow limited to admin/search/account paths and URLs with query strings (other than ?page=)."
+
+  - domain: brookings.edu
+    reason: "Brookings Institution — major US policy research institute, regularly publishes on US-China economic and strategic competition."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow limited to search/query URLs and a list of specific attachment files; articles not blocked."
+
+  - domain: rand.org
+    reason: "RAND Corporation — defense/security-focused research, frequently analyses US-China military balance."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow limited to search, a test area, and internal content-rendering URLs; publications not blocked."
+
+  - domain: cfr.org
+    reason: "Council on Foreign Relations — primary US foreign-policy think tank, extensive China/Taiwan coverage."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow limited to search/account/admin/CMS paths; articles and analysis not blocked."
+
+  - domain: piie.com
+    reason: "Peterson Institute for International Economics — primary source for trade and currency analysis relevant to US-China economic dimensions."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow limited to admin/search/account paths; research and blog content not blocked."
+
+  - domain: chathamhouse.org
+    reason: "Chatham House (Royal Institute of International Affairs) — leading UK foreign-policy think tank."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow limited to search/admin/account/dashboard paths and one named section (/conflicteconomies). Crawl-delay: 10s — respect this in COLLECT."
+
+  - domain: merics.org
+    reason: "Mercator Institute for China Studies (MERICS) — leading European think tank specialised specifically on China."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Disallow limited to admin/search/account/form paths; articles and publications under /en/ not blocked."
+
+  - domain: lowyinstitute.org
+    reason: "Lowy Institute — leading Australian/Indo-Pacific foreign-policy think tank, regional perspective on US-China rivalry."
+    added_at: "2026-12-23"
+    robots_txt_checked: true
+    notes: "Only /api/ and /studio/ disallowed; explicit Allow: / otherwise."
