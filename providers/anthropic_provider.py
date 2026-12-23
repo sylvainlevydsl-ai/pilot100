@@ -27,7 +27,9 @@ class AnthropicProvider(Provider):
         if http_client is not None:
             kwargs["http_client"] = http_client
         self._client = anthropic.Anthropic(**kwargs)
+        self._anthropic_module = anthropic
         self._warned_no_temperature = False
+        self._warned_no_reasoning_effort = False
 
     def estimate_cost(self, params: CallParams, prompt_tokens_estimate: int) -> Decimal:
         price = _PRICING.get(params.model, {"in": Decimal("3.00"), "out": Decimal("15.00")})
@@ -65,7 +67,39 @@ class AnthropicProvider(Provider):
         if params.effort:
             kwargs["extra_body"] = {"reasoning_effort": params.effort}  # explicit, never implied
 
-        resp = self._client.messages.create(**kwargs)
+        try:
+            resp = self._client.messages.create(**kwargs)
+        except self._anthropic_module.BadRequestError as e:
+            # Second real-world API change found 23 Dec 2026, right after the
+            # temperature one above: the installed SDK's messages.create()
+            # still *accepts* extra_body={"reasoning_effort": ...} at the
+            # Python level (no TypeError), but the server now rejects it with
+            # a genuine 400 invalid_request_error ("reasoning_effort: Extra
+            # inputs are not permitted") — the field itself was dropped from
+            # the API, replaced by a structured `thinking` config with a
+            # numeric token budget, which is not an equivalent setting (a
+            # qualitative "high"/"medium"/"low" effort level isn't the same
+            # knob as a token budget) and must not be guessed silently
+            # (LESSONS.md #8). So: drop reasoning_effort and retry once,
+            # logging a visible one-time warning rather than failing the job
+            # or silently guessing a budget_tokens value.
+            if "reasoning_effort" in str(e) and "extra_body" in kwargs:
+                if not self._warned_no_reasoning_effort:
+                    import logging
+
+                    logging.getLogger("pilot100.anthropic_provider").warning(
+                        "installed anthropic API rejects reasoning_effort "
+                        "(params.effort=%s) — NOT applied to this or any later "
+                        "call in this process; the replacement `thinking` "
+                        "config needs a numeric token budget, not an effort "
+                        "level, and was not guessed.",
+                        params.effort,
+                    )
+                    self._warned_no_reasoning_effort = True
+                kwargs.pop("extra_body")
+                resp = self._client.messages.create(**kwargs)
+            else:
+                raise
         price = _PRICING.get(params.model, {"in": Decimal("3.00"), "out": Decimal("15.00")})
         cost = (
             Decimal(resp.usage.input_tokens) * price["in"] / Decimal(1_000_000)
