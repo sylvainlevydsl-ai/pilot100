@@ -29,3 +29,12 @@ pilot100 = "cli.pilot100:main"
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# Explicit, not auto-discovered: this repo's top level also holds
+# schema/ (SQL, not a package) and scripts/ (standalone scripts, not
+# meant to be importable) alongside the real packages — setuptools'
+# flat-layout auto-discovery refuses to guess between them (hit during
+# the first Railway deploy, 23 Dec 2026: "Multiple top-level packages
+# discovered in a flat-layout").
+packages = ["cli", "config", "worker", "sources", "pipeline", "providers"]
