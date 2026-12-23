@@ -36,11 +36,21 @@ class TavilySearch:
     def estimate_cost(self, n_queries: int = 1) -> Decimal:
         return TAVILY_COST_PER_QUERY_USD * n_queries
 
-    def search(self, query: str, max_results: int = 10) -> list[SearchHit]:
-        resp = self._client.post(
-            "/search",
-            json={"api_key": self._api_key, "query": query, "max_results": max_results},
-        )
+    def search(
+        self,
+        query: str,
+        max_results: int = 10,
+        include_domains: list[str] | None = None,
+    ) -> list[SearchHit]:
+        payload = {"api_key": self._api_key, "query": query, "max_results": max_results}
+        if include_domains:
+            # Scopes the search itself to the allow-list (Tavily's own
+            # `include_domains` param) rather than relying only on the
+            # post-hoc provenance check to reject everything else — found
+            # 23 Dec 2026, first real run: an unscoped query returned 10/10
+            # hits outside the allow-list and 0 usable documents.
+            payload["include_domains"] = include_domains
+        resp = self._client.post("/search", json=payload)
         resp.raise_for_status()
         data = resp.json()
         return [

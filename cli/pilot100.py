@@ -143,29 +143,30 @@ def submit(run_name: str, queries: tuple[str, ...], dimension_names: tuple[str, 
     """Create the first DISCOVER job for an existing run — starts the
     pipeline end to end."""
     settings = load_settings()
-    with psycopg.connect(settings.pilot100_db_dsn) as conn, conn.cursor() as cur:
-        cur.execute("SELECT run_id FROM runs WHERE run_name = %s", (run_name,))
-        row = cur.fetchone()
-        if row is None:
-            console.print(f"[red]No such run: {run_name}. Run init-run first.[/red]")
-            return
-        (run_id,) = row
-
-        dim_ids = []
-        for name in dimension_names:
-            cur.execute("SELECT dimension_id FROM dimensions WHERE name = %s", (name,))
-            d = cur.fetchone()
-            if d is None:
-                console.print(f"[red]Unknown dimension: {name} — seed it first with seed-dimensions.[/red]")
+    with psycopg.connect(settings.pilot100_db_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT run_id FROM runs WHERE run_name = %s", (run_name,))
+            row = cur.fetchone()
+            if row is None:
+                console.print(f"[red]No such run: {run_name}. Run init-run first.[/red]")
                 return
-            dim_ids.append(d[0])
+            (run_id,) = row
 
-        cur.execute(
-            "INSERT INTO jobs (run_id, stage, payload) VALUES (%s, 'DISCOVER', %s);",
-            (run_id, psycopg.types.json.Json({"queries": list(queries), "dimension_ids": dim_ids})),
-        )
-        cur.execute("UPDATE runs SET status = 'running', updated_at = now() WHERE run_id = %s;", (run_id,))
-    conn.commit()
+            dim_ids = []
+            for name in dimension_names:
+                cur.execute("SELECT dimension_id FROM dimensions WHERE name = %s", (name,))
+                d = cur.fetchone()
+                if d is None:
+                    console.print(f"[red]Unknown dimension: {name} — seed it first with seed-dimensions.[/red]")
+                    return
+                dim_ids.append(d[0])
+
+            cur.execute(
+                "INSERT INTO jobs (run_id, stage, payload) VALUES (%s, 'DISCOVER', %s);",
+                (run_id, psycopg.types.json.Json({"queries": list(queries), "dimension_ids": dim_ids})),
+            )
+            cur.execute("UPDATE runs SET status = 'running', updated_at = now() WHERE run_id = %s;", (run_id,))
+        conn.commit()
     console.print(f"[green]DISCOVER job queued for {run_name}.[/green] Start the two services to process it:")
     console.print("  python -m worker.runner collect   (DISCOVER/COLLECT/AUTHENTICATE/DEDUPLICATE)")
     console.print("  python -m worker.runner analyse    (READ/ANALYSE)")

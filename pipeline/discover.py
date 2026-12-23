@@ -11,6 +11,7 @@ import psycopg
 
 from providers.cost_guard import CostGuard
 from providers.search import TavilySearch
+from sources.provenance import load_allowlist
 from worker.loop import ClaimedJob
 
 logger = logging.getLogger("pilot100.discover")
@@ -26,10 +27,15 @@ def handle_discover(conn: psycopg.Connection, job: ClaimedJob, search: TavilySea
     total_cost = search.estimate_cost(len(queries))
     guard.check_before_call(total_cost)  # refuses before any query is sent if it would exceed the cap
 
+    # Scope the search to the allow-list itself, not just the post-hoc
+    # provenance check (23 Dec 2026, see providers/search.py) — a plain
+    # web query rarely surfaces think-tank/journal domains unassisted.
+    allowed_domains = list(load_allowlist().keys())
+
     inserted = 0
     skipped_existing = 0
     for q in queries:
-        hits = search.search(q)
+        hits = search.search(q, include_domains=allowed_domains or None)
         for hit in hits:
             with conn.cursor() as cur:
                 cur.execute(
