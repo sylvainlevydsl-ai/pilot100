@@ -87,7 +87,12 @@ Phase 2 local validation (23 Dec 2026) found and fixed two genuine bugs:
   never in chat.
 - A machine that can actually reach Tavily/OpenAI/Anthropic over the
   network to move from TESTED WITH SIMULATION to TESTED AGAINST REAL
-  SERVICES — this sandboxed session cannot.
+  SERVICES — confirmed 23 Dec 2026 that neither this cloud session nor
+  the device bridge to Sylvain's own Mac can (both follow the same
+  account-level network allowlist, which blocks Tavily and OpenAI).
+  `docs/DEPLOY_RAILWAY.md` covers deploying outside any Claude session
+  (Railway, which Sylvain already has an account with) as the way past
+  this — not yet done, since it needs Sylvain's own account actions.
 - `DEDUPLICATE`'s actual duplicate-content path and `cli submit`/`claims`
   exercised directly (noted above).
 - A small real test run (3-5 documents, explicit spend cap, success/failure

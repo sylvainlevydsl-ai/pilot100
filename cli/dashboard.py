@@ -77,4 +77,8 @@ def index():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8765, debug=False)
+    import os
+
+    # Railway (and most PaaS hosts) assign the port at runtime via $PORT;
+    # 8765 stays the default for local use.
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8765)), debug=False)
