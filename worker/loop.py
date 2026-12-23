@@ -142,6 +142,16 @@ def process_one(conn: psycopg.Connection, stages: tuple[str, ...], handlers: dic
         complete_job(conn, job, result, cost_usd=result.pop("_cost_usd", 0.0), duration_ms=duration_ms)
     except Exception as exc:  # noqa: BLE001 — a failed stage is reported, never papered over
         logger.exception("job %s (stage=%s) failed", job.job_id, job.stage)
+        # Real bug found in production 23 Dec 2026: when the handler's own
+        # failed statement left this connection's transaction aborted
+        # (Postgres: "current transaction is aborted, commands ignored
+        # until end of transaction block"), fail_job()'s own UPDATE ran on
+        # that same aborted transaction and failed too (InFailedSqlTransaction),
+        # masking the real error and crashing the whole worker process
+        # instead of just marking one job failed/dead_letter. A rollback()
+        # is always safe here even when the handler's failure had nothing to
+        # do with the database (rolling back a clean transaction is a no-op).
+        conn.rollback()
         fail_job(conn, job, str(exc))
     return True
 

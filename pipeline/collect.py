@@ -104,8 +104,17 @@ def handle_collect(
                 (job.document_id, previous_hash, new_hash),
             )
 
+        # Real bug found in production 23 Dec 2026, right after this fix
+        # first shipped: psycopg.types.json.Json() defaults to the 'json'
+        # wire type, but documents.provenance_notes is JSONB — Postgres
+        # cannot coerce json to jsonb inside COALESCE(%s, provenance_notes)
+        # ("CannotCoerce: COALESCE could not convert type jsonb to json"),
+        # so every COLLECT job that actually stripped a NUL byte crashed the
+        # whole worker process (and the ensuing fail_job() call on the same,
+        # now-aborted transaction failed too — see worker/loop.py's fix for
+        # that). Use psycopg.types.json.Jsonb, matching the column's real type.
         provenance_notes = (
-            psycopg.types.json.Json({"nul_bytes_stripped": nul_count}) if nul_count else None
+            psycopg.types.json.Jsonb({"nul_bytes_stripped": nul_count}) if nul_count else None
         )
         cur.execute(
             """
