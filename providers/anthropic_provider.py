@@ -105,8 +105,26 @@ class AnthropicProvider(Provider):
             Decimal(resp.usage.input_tokens) * price["in"] / Decimal(1_000_000)
             + Decimal(resp.usage.output_tokens) * price["out"] / Decimal(1_000_000)
         )
+        # Third real-world API/SDK behaviour found 23 Dec 2026, during the
+        # full 20-dimension production run: resp.content[0] is not always
+        # the text block. Some responses interleave a ThinkingBlock (no
+        # `.text` attribute) before the final TextBlock — observed even
+        # though this provider no longer sends reasoning_effort/thinking
+        # params (2 ANALYSE jobs dead-lettered in production with
+        # "'ThinkingBlock' object has no attribute 'text'" before this fix).
+        # Indexing [0] assumed a fixed, single-block shape that the API does
+        # not guarantee. Fix: scan all content blocks and take the first one
+        # that actually has a `.text` attribute, instead of assuming
+        # position 0 — fail loudly (clear error) if none is found, rather
+        # than silently returning something wrong.
+        text_block = next((block for block in resp.content if hasattr(block, "text")), None)
+        if text_block is None:
+            raise ValueError(
+                f"Anthropic response had no text-bearing content block; "
+                f"block types were: {[type(b).__name__ for b in resp.content]}"
+            )
         return CallResult(
-            text=resp.content[0].text,
+            text=text_block.text,
             tokens_in=resp.usage.input_tokens,
             tokens_out=resp.usage.output_tokens,
             cost_usd=cost,
