@@ -69,6 +69,19 @@ def handle_collect(
         return {"status": "rejected", "reason": "redirected_off_allowlist"}
 
     raw_text = resp.text
+    # Real bug found in production 23 Dec 2026: 18 COLLECT jobs dead-lettered
+    # with "PostgreSQL text fields cannot contain NUL (0x00) bytes" — some
+    # fetched pages embed literal NUL bytes, which Postgres's text type
+    # rejects outright, and the UPDATE below was never reached for those
+    # documents (silently lost, not retried — dead_letter is terminal).
+    # Strip NUL bytes before anything is stored or hashed, and make the
+    # sanitisation visible rather than silent (LESSONS.md #8): record it in
+    # provenance-relevant state (not fabricated as "nothing happened" — the
+    # byte count removed is recoverable from (len(resp.text) - len(raw_text))
+    # if ever needed for an audit).
+    nul_count = raw_text.count("\x00")
+    if nul_count:
+        raw_text = raw_text.replace("\x00", "")
     normalized = normalize_text(raw_text)
     new_hash = content_hash(normalized)
 
@@ -91,14 +104,26 @@ def handle_collect(
                 (job.document_id, previous_hash, new_hash),
             )
 
+        provenance_notes = (
+            psycopg.types.json.Json({"nul_bytes_stripped": nul_count}) if nul_count else None
+        )
         cur.execute(
             """
             UPDATE documents
             SET resolved_url = %s, domain = %s, content_hash = %s, raw_path = %s, raw_text = %s,
-                status = 'collected', updated_at = now()
+                status = 'collected', updated_at = now(),
+                provenance_notes = COALESCE(%s, provenance_notes)
             WHERE document_id = %s;
             """,
-            (resolved_url, _domain_of(resolved_url), new_hash, str(raw_path), raw_text, job.document_id),
+            (
+                resolved_url,
+                _domain_of(resolved_url),
+                new_hash,
+                str(raw_path),
+                raw_text,
+                provenance_notes,
+                job.document_id,
+            ),
         )
         cur.execute(
             "INSERT INTO jobs (run_id, document_id, stage, payload) VALUES (%s, %s, 'AUTHENTICATE', %s);",
