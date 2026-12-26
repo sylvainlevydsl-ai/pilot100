@@ -23,7 +23,7 @@ def handle_discover(conn: psycopg.Connection, job: ClaimedJob, search: TavilySea
     if not queries:
         raise ValueError("DISCOVER job payload missing 'queries'")
 
-    guard = CostGuard(conn, job.run_id)
+    guard = CostGuard(conn, job.run_id, job.job_id)
     total_cost = search.estimate_cost(len(queries))
     guard.check_before_call(total_cost)  # refuses before any query is sent if it would exceed the cap
 

@@ -45,7 +45,7 @@ def handle_analyse(conn: psycopg.Connection, job: ClaimedJob, settings, provider
     provider = provider or get_provider("anthropic", settings)
     params = CallParams(model="claude-sonnet-5", max_tokens=300, temperature=0.0, effort="high")
 
-    guard = CostGuard(conn, job.run_id)
+    guard = CostGuard(conn, job.run_id, job.job_id)
     estimated = provider.estimate_cost(params, prompt_tokens_estimate=len(passage_text) // 4 + 200)
     guard.check_before_call(estimated)
 

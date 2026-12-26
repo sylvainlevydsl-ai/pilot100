@@ -53,7 +53,7 @@ def handle_read(conn: psycopg.Connection, job: ClaimedJob, embeddings: OpenAIEmb
         raw_text = Path(raw_path).read_text(encoding="utf-8")
     passages = split_into_passages(raw_text)
 
-    guard = CostGuard(conn, job.run_id)
+    guard = CostGuard(conn, job.run_id, job.job_id)
     total_cost = sum((embeddings.estimate_cost(p) for p in passages), start=__import__("decimal").Decimal("0"))
     guard.check_before_call(total_cost)
 

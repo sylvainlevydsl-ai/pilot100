@@ -1,24 +1,13 @@
 """
 Postgres job-table worker loop, replacing Temporal (Mission Order §3/§4).
 
-Resumability contract (acceptance criterion 3 — "survives at least one
-forced interruption ... and resumes with no data loss and no duplicated
-work"):
-
-  - A job is claimed with `FOR UPDATE SKIP LOCKED` and a lease
-    (lease_token + lease_expires_at), never by flipping status alone — two
-    workers racing on the same row cannot both think they own it.
-  - The handler's result is written and the job marked 'done' in the *same*
-    database transaction. If the process is killed between claiming and
-    committing, the row is left 'leased' with an expired lease and nothing
-    else has been written — so reclaiming it and redoing the work is always
-    safe (idempotent by construction, not by a bolted-on rerun command —
-    LESSONS.md #7).
-  - A handler must not have an external side effect (e.g. a paid API call)
-    that isn't itself idempotent-safe to repeat; where that's unavoidable
-    (a provider call costs money even if repeated), the cost guard still
-    protects the budget, and the job result records enough to detect a
-    stale duplicate on the next pass.
+Resumability boundary:
+  - Job claims use a token and expiring lease with FOR UPDATE SKIP LOCKED.
+  - Pipeline handlers and cost recording may commit before complete_job().
+    A process interruption can therefore leave partial work and paid output unknown.
+  - Durable cost reservations prevent automatically repeating a paid job after an
+    uncertain attempt. Such jobs require explicit reconciliation; exactly-once
+    end-to-end output is not established. See BUDGET_ROLLOUT.md.
 """
 from __future__ import annotations
 
@@ -65,6 +54,7 @@ def claim_next_job(conn: psycopg.Connection, stages: tuple[str, ...]) -> Claimed
             WHERE job_id = (
                 SELECT job_id FROM jobs
                 WHERE stage = ANY(%s)
+                  AND run_id IN (SELECT run_id FROM runs WHERE status = 'running')
                   AND (
                         status = 'queued'
                         OR (status = 'leased' AND lease_expires_at < now())
