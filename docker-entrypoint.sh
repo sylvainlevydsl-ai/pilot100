@@ -5,6 +5,10 @@
 # image — see docs/DEPLOY_RAILWAY.md).
 set -e
 
+# Additive, idempotent — safe to run before every start (see scripts/apply_migrations.py).
+# Applies any schema/migrations/*.sql not yet recorded in schema_migrations.
+python -m scripts.apply_migrations
+
 case "$SERVICE_ROLE" in
   collect)
     exec python -m worker.runner collect
