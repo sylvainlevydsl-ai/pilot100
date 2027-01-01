@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-26",
+  "project": "Polyphony – Relecture",
+  "environment": "pilote",
+  "service": "adventurous-compassion",
+  "deployment_id": "a1950ef1-5fe7-40e3-b569-6196895b0a9b",
+  "instance_id": "7c2c3156-922e-547c-9ca0-4a79b46f6fc6",
+  "provenance": "Fichiers téléchargés individuellement via console Railway /app, empreintes comparées au sha256sum dans la console. Aucun dossier ni variable secrète récupéré. Filtrage préalable des motifs de secrets sans résultat ; les sources utilisent des variables d’environnement.",
+  "files": {
+    "app.py": {
+      "sha256": "4a3cff0259f91f1b4a2dd88fe17e994d29ac5183e4aa04966363b945743fcaaa",
+      "bytes": 778
+    },
+    "polyphony_engine.py": {
+      "sha256": "9f4acb5573a6b7a3c647286cbfd49da2066fab98d0c03e1350dd509cd6b8764d",
+      "bytes": 5502
+    },
+    "requirements.txt": {
+      "sha256": "cf655e05c05e92e690d6d9bca8172f1493c99e3432b83222ab69d99b6d7cc36a",
+      "bytes": 43
+    },
+    "Procfile": {
+      "sha256": "24047c2c0231f0bf3441392739fc136a2277d10cb0f0e1aa900f76a86f497d09",
+      "bytes": 49
+    }
+  },
+  "runtime": {
+    "python": "3.13.18",
+    "openai": "3.74.1",
+    "anthropic": "2.24.0",
+    "fastapi": "0.168.4",
+    "uvicorn": "0.58.0",
+    "mistralai": "3.14.0",
+    "httpx": "distribution metadata absent"
+  },
+  "comparison": "Diff avec les fichiers historiques : uniquement trois lignes vides supplémentaires dans app.py et une ligne vide supprimée dans polyphony_engine.py. Aucune divergence de comportement observée dans le diff.",
+  "status": "Source du conteneur actif récupérée, correctif non installé."
+}
